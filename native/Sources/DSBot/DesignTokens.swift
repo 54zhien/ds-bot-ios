@@ -324,41 +324,6 @@ enum Metrics {
     /// the system's soft edge; the number lives here so one look can retune it.
     static let headerFadeRun: CGFloat = 24
     static func headerFade(insetTop: CGFloat) -> CGFloat { headerHeight(insetTop: insetTop) + headerFadeRun }
-
-    /// A resting composer is inset and lifted by R - h/2, so its end circles share the
-    /// display corner's centre. Clamped: never sneak toward the middle, never hug the edge.
-    static func concentricInset(screenR: CGFloat, height: CGFloat) -> CGFloat {
-        screenR == 0 ? 16 : min(32, max(12, screenR - height / 2))
-    }
-
-    /// Approximate display corner radius: iOS devices with a home indicator round the
-    /// display at about 55pt, SE-class screens are square. Swap in a real value once the
-    /// platform exposes one.
-    // The bounds are passed in: UIScreen.main is main-actor isolated, and these metrics
-    // are read from layout code that is not.
-    static func screenRadius(bottomInset: CGFloat, bounds: CGRect) -> CGFloat {
-        if min(bounds.width, bounds.height) >= 600 { return 18 }
-        return bottomInset >= 20 ? 55 : 0
-    }
-
-    enum Composer {
-        /// max(50, 22 + 20) + 12: the resting capsule, so anything lining up with it can
-        /// ask for the same number instead of keeping its own copy.
-        static let resting: CGFloat = max(50, 22 + 20) + 12
-
-        /// True concentric rest: the capsule's corner centre sits on the display
-        /// corner's centre, not an approximation clamped into a range.
-        static func restInset(screenR: CGFloat) -> CGFloat {
-            screenR == 0 ? Glass.margin : screenR - resting / 2
-        }
-
-        /// Left inset of the composer: concentric at rest, the margin while editing.
-        static func inset(screenR: CGFloat, screenWidth: CGFloat, expanded: Bool) -> CGFloat {
-            if expanded { return Glass.margin }
-            let tight = restInset(screenR: screenR)
-            return screenWidth - 2 * tight - 88 >= 120 ? tight : Glass.margin
-        }
-    }
 }
 
 /// The 9.1 springs as UIKit parameters: omega = sqrt(k/m), zeta = c / (2 sqrt(k m)).
