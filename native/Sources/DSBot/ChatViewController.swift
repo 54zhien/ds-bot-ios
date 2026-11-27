@@ -1732,12 +1732,14 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
         // Two anchors, one live at a time. With usesBottomSafeArea on, the guide's
         // top rests on the safe-area edge, so a composer pinned to it floats a
         // status bar high and its end circles miss the display corner's centre.
-        composerBottomRest = composer.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -Glass.margin)
-        composerBottomKeyboard = composer.bottomAnchor.constraint(
-            equalTo: view.keyboardLayoutGuide.topAnchor, constant: -12)
-        composerBottomRest.isActive = true
-        pickErrorLabel.translatesAutoresizingMaskIntoConstraints = false
-        pickErrorLabel.font = TypeScale.small.font
+        // zen's surface computes its own side insets from the display corner
+        // (ComposerMorphGeometry.endpoint), so the host itself spans the page.
+        composerLeading = composer.leadingAnchor.constraint(equalTo: view.leadingAnchor)
+        composerTrailing = composer.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        // Two anchors, one live at a time: the host rides the keyboard guide, and zen's
+        // own guide inside it collapses to the host's bottom edge, so the surface lands
+        // 12 above the keyboard and 12 above the home indicator.
+        composerBottomRest = composer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         pickErrorLabel.textColor = palette.danger
         pickErrorLabel.textAlignment = .center
         pickErrorLabel.numberOfLines = 0
@@ -1747,23 +1749,23 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
             composerLeading,
             composerTrailing,
             composerHeight,
-            pickErrorLabel.leadingAnchor.constraint(equalTo: composer.leadingAnchor),
-            pickErrorLabel.trailingAnchor.constraint(equalTo: composer.trailingAnchor),
+            pickErrorLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Glass.margin),
+            pickErrorLabel.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Glass.margin),
             pickErrorLabel.bottomAnchor.constraint(equalTo: composer.topAnchor, constant: -4),
-            pendingDock.leadingAnchor.constraint(equalTo: composer.leadingAnchor),
-            pendingDock.trailingAnchor.constraint(equalTo: composer.trailingAnchor),
+            pendingDock.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Glass.margin),
+            pendingDock.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Glass.margin),
             pendingDock.bottomAnchor.constraint(equalTo: composer.topAnchor, constant: -8),
             pendingHeight,
-            blockedView.leadingAnchor.constraint(equalTo: composer.leadingAnchor),
-            blockedView.trailingAnchor.constraint(equalTo: composer.trailingAnchor),
+            blockedView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Glass.margin),
+            blockedView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Glass.margin),
             blockedView.bottomAnchor.constraint(equalTo: thinkingCapsule.topAnchor, constant: -8),
-            computerUseView.leadingAnchor.constraint(equalTo: composer.leadingAnchor),
-            computerUseView.trailingAnchor.constraint(equalTo: composer.trailingAnchor),
+            computerUseView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Glass.margin),
+            computerUseView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Glass.margin),
             computerUseView.bottomAnchor.constraint(equalTo: blockedView.topAnchor, constant: -8),
             // The capsule is the thing closest to the composer: 8 above it, and whatever
             // else is showing stacks above the capsule.
-            thinkingCapsule.leadingAnchor.constraint(equalTo: composer.leadingAnchor),
-            thinkingCapsule.trailingAnchor.constraint(lessThanOrEqualTo: composer.trailingAnchor),
+            thinkingCapsule.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Glass.margin),
+            thinkingCapsule.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -Glass.margin),
             thinkingCapsule.bottomAnchor.constraint(equalTo: composer.topAnchor, constant: -8),
         ])
         updateComposerSide()
@@ -1774,15 +1776,9 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
     private func updateComposerSide() {
         let screenR = Metrics.screenRadius(bottomInset: view.window?.safeAreaInsets.bottom ?? view.safeAreaInsets.bottom,
                                            bounds: view.window?.bounds ?? view.bounds)
-        let side = composer.isExpanded ? Glass.margin : Metrics.Composer.restInset(screenR: screenR)
-        composerLeading.constant = side
-        composerTrailing.constant = -side
-        composerBottomRest.constant = -side
-        composerBottomKeyboard.constant = -12
-        if keyboardUp {
-            composerBottomRest.isActive = false
-            composerBottomKeyboard.isActive = true
-        } else {
+    /// zen's host owns its own bottom spacing and corner-concentric sides, so this only
+    /// picks the anchor the host rides and lets the list inset follow.
+    private func updateComposerSide() {
             composerBottomKeyboard.isActive = false
             composerBottomRest.isActive = true
         }
@@ -1794,10 +1790,12 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
         keyboardUp ? 12 : -composerBottomRest.constant
     }
 
-    private func updateBottomInset() {
-        let blockedHeight = blockedView.isHidden ? 0 : blockedView.systemLayoutSizeFitting(
-            CGSize(width: max(1, view.bounds.width - 32), height: UIView.layoutFittingCompressedSize.height),
-            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+    /// What the list must clear below the composer's top edge: everything between the
+    /// page bottom and the host's bottom (home indicator or keyboard) plus zen's own
+    /// clearance, which the host reports through `onHeightChange`.
+    private var composerBottomGap: CGFloat {
+        max(0, view.bounds.height - view.keyboardLayoutGuide.layoutFrame.minY)
+    }
         ).height + 8
         let computerHeight = computerUseView.isHidden ? 0 : computerUseView.systemLayoutSizeFitting(
             CGSize(width: max(1, view.bounds.width - 32), height: UIView.layoutFittingCompressedSize.height),

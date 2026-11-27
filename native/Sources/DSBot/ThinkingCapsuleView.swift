@@ -330,8 +330,8 @@ final class ThinkingCapsuleView: UIView {
         label.textColor = palette.ink2
         applyFont()
         // zen-Agent/App/Conversation/ComposerHostView.swift:209 spells the style out.
-        // The fallback takes the composer's own materials (NativeComposerView.swift:170)
-        // rather than zen's .regularMaterial, because the two surfaces sit edge to edge.
+        // The fallback follows ZenGlass (ZenComposer/Boundary/ZenGlassStandIn.swift), the
+        // same material the composer behind this capsule uses, so the two read as one edge.
         if #available(iOS 26.0, *) {
             surface.effect = UIGlassEffect(style: .regular)
             surface.layer.borderWidth = 0

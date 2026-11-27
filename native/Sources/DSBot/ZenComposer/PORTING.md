@@ -117,3 +117,19 @@ B 路线不搬 `ComposerHostView`，当时因此不移植下面两段。本批�
 
 排版按「整文件搬 + 改名」，不再只搬 `TypographyRole`：`ZenTypeMetrics` 只保留解析，数值一律取自 `ZenTypography`，本目录里不存在第二份字号。
 
+## 九、接入聊天页（宿主薄壳）
+
+`NativeComposerView` 现在只是 `ComposerHostView` 的容器：实例化、铺满、把 `Configuration` 与高度报给 `ChatViewController`，自己不画任何部件。旧的自绘胶囊（玻璃底、占位符、plus、发送键、照片条）整段删除。
+
+已接的宿主回调：`onSend`（走 `session.send` 的 `sendMessage`）、`onStop`（`stopChat`）、`onHeightChanged`（驱动 `composerHeight` 与列表 inset）、`onText`/`onFocus`（维护 draft 与呈现状态）。
+
+尚未接（每处在 `NativeComposerView` 有 `// TODO: host hook`）：
+
+| 回调 | 现状 | 影响 |
+|---|---|---|
+| `onAddPhoto` | no-op | zen 的 plus 打开它自己的动作菜单，我们的选图入口暂时到不了输入框；`addPhoto(data:)` 返回 `false` |
+| `onModel` / `onThinking` | no-op | 动作菜单里的模型与思考档位尚未接 session |
+| `onRemoveQuote` / `onAcceptQuote` / `onQuotePhase` | no-op | 引用架可以画，但增删还没有落处 |
+
+`ChatViewController` 里不再有两套高度：`composerHeight` 由 `onHeightChanged` 驱动，`contentInset.bottom` 用同一份值加同类浮层高度；`composerBottomGap` 取键盘 guide 与页面底的距离（家里条或键盘），不再用旧胶囊的圆角内缩。
+
