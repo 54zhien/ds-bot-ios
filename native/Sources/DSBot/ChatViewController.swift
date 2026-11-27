@@ -1426,7 +1426,12 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
     /// that moves and it is what reveals the drawer.
     private func mountSidebar() {
         guard let teamState, sidebarController == nil, let container = view.superview else { return }
-        let team = TeamListViewController(state: teamState)
+        // One mount = one open, so the device name, the link and the open chat are
+        // read here rather than kept live in a drawer nobody can see.
+        let team = TeamListViewController(state: teamState,
+                                          deviceName: savedOffer?.name,
+                                          connected: linkStatus == .online,
+                                          current: selectedTarget)
         team.onSelect = { [weak self] target in
             self?.sidebar.state.close()
             self?.selectTarget(target)

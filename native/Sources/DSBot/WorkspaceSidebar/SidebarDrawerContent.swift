@@ -10,9 +10,9 @@ import UIKit
 // own look; the rest is the phone design's, and every number is written down here so a
 // screenshot can be checked against it:
 //   side margin      Glass.margin (16) — the drawer head's margin, ShellB.tsx:71-79
-//   row height       Glass.control + Glass.gap (52) — TeamRowCell's own minimum
-//   row mark         36 — TeamRowCell:741-742
-//   mark-to-name     10 — TeamRowCell:757
+//   row height       Glass.control + Glass.gap (52) — the team row's own minimum
+//   row mark         36 — the team row's slot, a character or a cluster
+//   mark-to-name     10 — the team row's gap
 //   name             TypeScale.rowName (16/22), palette.ink
 //   time             TypeScale.caption (12/16), palette.ink3
 //   section head     SidebarSectionHeaderView (caption, ink3, 1-device-pixel rule)
