@@ -1732,19 +1732,14 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
         if #available(iOS 17.0, *) {
             view.keyboardLayoutGuide.usesBottomSafeArea = true
         }
-        composerLeading = composer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: Glass.margin)
-        composerTrailing = composer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -Glass.margin)
-        // Two anchors, one live at a time. With usesBottomSafeArea on, the guide's
-        // top rests on the safe-area edge, so a composer pinned to it floats a
-        // status bar high and its end circles miss the display corner's centre.
         // zen's surface computes its own side insets from the display corner
-        // (ComposerMorphGeometry.endpoint), so the host itself spans the page.
+        // (ComposerMorphGeometry.endpoint) and sits 12 above the keyboard (or the home
+        // indicator), so the host spans the page and only its bottom edge is anchored.
         composerLeading = composer.leadingAnchor.constraint(equalTo: view.leadingAnchor)
         composerTrailing = composer.trailingAnchor.constraint(equalTo: view.trailingAnchor)
-        // Two anchors, one live at a time: the host rides the keyboard guide, and zen's
-        // own guide inside it collapses to the host's bottom edge, so the surface lands
-        // 12 above the keyboard and 12 above the home indicator.
-        composerBottomRest = composer.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        composerBottomRest = composer.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        composerBottomKeyboard = composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor)
+        composerBottomRest.isActive = true
         pickErrorLabel.textColor = palette.danger
         pickErrorLabel.textAlignment = .center
         pickErrorLabel.numberOfLines = 0
@@ -1776,31 +1771,31 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
         updateComposerSide()
     }
 
-    /// The composer's sides follow the display corner's centre at rest and take the
-    /// standard margin while editing; 12 above the keyboard either way.
+    /// Two anchors, one live at a time: the host rides the keyboard guide when it is up
+    /// and the safe-area edge when it is down, and the surface it carries follows the
+    /// same line from the inside, so the page only has to move the host's frame.
     private func updateComposerSide() {
-        let screenR = Metrics.screenRadius(bottomInset: view.window?.safeAreaInsets.bottom ?? view.safeAreaInsets.bottom,
-                                           bounds: view.window?.bounds ?? view.bounds)
-    /// zen's host owns its own bottom spacing and corner-concentric sides, so this only
-    /// picks the anchor the host rides and lets the list inset follow.
-    private func updateComposerSide() {
+        if keyboardUp {
+            composerBottomRest.isActive = false
+            composerBottomKeyboard.isActive = true
+        } else {
             composerBottomKeyboard.isActive = false
             composerBottomRest.isActive = true
         }
         updateBottomInset()
     }
 
-    /// The composer's own distance from the bottom edge, so the list can clear it.
+    /// What the list must clear below the composer's top edge: the distance from the page
+    /// bottom to the line the host rides (keyboard or home indicator), plus zen's own
+    /// 12pt clearance, which the host reports through `onHeightChange`.
     private var composerBottomGap: CGFloat {
-        keyboardUp ? 12 : -composerBottomRest.constant
+        max(view.safeAreaInsets.bottom, view.bounds.height - view.keyboardLayoutGuide.layoutFrame.minY)
     }
 
-    /// What the list must clear below the composer's top edge: everything between the
-    /// page bottom and the host's bottom (home indicator or keyboard) plus zen's own
-    /// clearance, which the host reports through `onHeightChange`.
-    private var composerBottomGap: CGFloat {
-        max(0, view.bounds.height - view.keyboardLayoutGuide.layoutFrame.minY)
-    }
+    private func updateBottomInset() {
+        let blockedHeight = blockedView.isHidden ? 0 : blockedView.systemLayoutSizeFitting(
+            CGSize(width: max(1, view.bounds.width - 32), height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
         ).height + 8
         let computerHeight = computerUseView.isHidden ? 0 : computerUseView.systemLayoutSizeFitting(
             CGSize(width: max(1, view.bounds.width - 32), height: UIView.layoutFittingCompressedSize.height),
@@ -1817,16 +1812,15 @@ final class ChatViewController: UIViewController, UIGestureRecognizerDelegate {
     @objc private func keyboardWillChange(_ notification: Notification) {
         guard composer.editor.isFirstResponder, let info = notification.userInfo,
               let duration = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? NSNumber,
-              let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? NSNumber else { return }
+              let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? NSNumber,
+              let end = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
+        else { return }
         keyboardTiming = (duration.doubleValue, UIView.AnimationOptions(rawValue: UInt(curve.intValue) << 16))
-        if let frame = info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue {
-            let height = view.window?.bounds.height ?? view.bounds.height
-            let up = frame.cgRectValue.minY < height - 1
-            if up != keyboardUp {
-                keyboardUp = up
-                updateComposerSide()
-            }
-        }
+        let height = view.window?.bounds.height ?? view.bounds.height
+        keyboardUp = end.minY < height - 1
+        // The guide tracks the keyboard on its own, so the inset comes from it rather than
+        // from this frame: a height change and a dismissal land in the same place.
+        updateComposerSide()
     }
 
     private func updatePending(_ state: JSONValue, sessionID: String) {
