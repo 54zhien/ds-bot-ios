@@ -125,7 +125,13 @@ final class ThinkingCapsuleView: UIView {
     /// One width constraint for the life of the view: its constant is what changes. Swapping
     /// constraints on every change left the old constant winning until the next layout pass,
     /// which is why a lifted cap kept the width it had.
-    private lazy var measuredWidth = widthAnchor.constraint(equalToConstant: 0)
+    private lazy var measuredWidth: NSLayoutConstraint = {
+        let constraint = widthAnchor.constraint(equalToConstant: 0)
+        // Below required, so maximumWidth can clip it; above the label's own 750, so the
+        // pill is never narrower than its line unless the cap says so.
+        constraint.priority = UILayoutPriority(999)
+        return constraint
+    }()
     private var animator: UIViewPropertyAnimator?
 
     /// Fired once the capsule has shown or hidden itself, so a layout that reserves
@@ -252,7 +258,7 @@ final class ThinkingCapsuleView: UIView {
         // The intrinsic size alone is not enough here: nothing above the pill constrains
         // its width, and a view dropped into a bare container never gets asked. Stating
         // the width as a constraint makes the answer independent of that question.
-        measuredWidth.constant = intrinsicContentSize.width
+        measuredWidth.constant = wantedWidth()
         measuredWidth.isActive = true
     }
 
@@ -260,11 +266,15 @@ final class ThinkingCapsuleView: UIView {
     /// states a width, so a constraint of our own only fights the cap: the intrinsic
     /// size is the one place the layout engine asks for it, and a cap change simply
     /// invalidates that answer.
-    override var intrinsicContentSize: CGSize {
+    /// What the line asks for, before any cap. The cap is a separate required constraint,
+    /// so lifting it needs no recomputation: this answer stands and the ceiling disappears.
+    private func wantedWidth() -> CGFloat {
         let room = Self.lead + (mark.isHidden ? 0 : Self.markSize + Self.gap) + Self.trail
-        let wanted = lineWidth() + room
-        let capped = maximumWidth.map { min(wanted, $0) } ?? wanted
-        return CGSize(width: max(capped, room), height: Self.height)
+        return max(lineWidth() + room, room)
+    }
+
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: wantedWidth(), height: Self.height)
     }
 
     // MARK: - Moving in and out
