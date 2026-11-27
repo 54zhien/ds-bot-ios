@@ -122,6 +122,7 @@ final class ThinkingCapsuleView: UIView {
     private var markWidth: NSLayoutConstraint?
     private var markGap: NSLayoutConstraint?
     private var widthLimit: NSLayoutConstraint?
+    private var measuredWidth: NSLayoutConstraint?
     private var animator: UIViewPropertyAnimator?
 
     /// Fired once the capsule has shown or hidden itself, so a layout that reserves
@@ -245,6 +246,14 @@ final class ThinkingCapsuleView: UIView {
     /// truncated line and hid the difference from every test that only checked a cap.
     private func updateMeasuredWidth() {
         invalidateIntrinsicContentSize()
+        // The intrinsic size alone is not enough here: nothing above the pill constrains
+        // its width, and a view dropped into a bare container never gets asked. Stating
+        // the width as a constraint makes the answer independent of that question.
+        let width = intrinsicContentSize.width
+        measuredWidth?.isActive = false
+        let constraint = widthAnchor.constraint(equalToConstant: width)
+        constraint.isActive = true
+        measuredWidth = constraint
     }
 
     /// The pill's width comes from its line, capped by maximumWidth. Nothing above it
