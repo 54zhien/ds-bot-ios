@@ -20,6 +20,10 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Sources/DSBot
+        # Notes live beside the code they describe; they are not app resources, and two
+        # files with the same name would collide as copies in the bundle.
+        excludes:
+          - "**/*.md"
       - path: Sources/Transport
       - path: Resources
     info:
