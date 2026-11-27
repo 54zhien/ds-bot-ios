@@ -122,7 +122,10 @@ final class ThinkingCapsuleView: UIView {
     private var markWidth: NSLayoutConstraint?
     private var markGap: NSLayoutConstraint?
     private var widthLimit: NSLayoutConstraint?
-    private var measuredWidth: NSLayoutConstraint?
+    /// One width constraint for the life of the view: its constant is what changes. Swapping
+    /// constraints on every change left the old constant winning until the next layout pass,
+    /// which is why a lifted cap kept the width it had.
+    private lazy var measuredWidth = widthAnchor.constraint(equalToConstant: 0)
     private var animator: UIViewPropertyAnimator?
 
     /// Fired once the capsule has shown or hidden itself, so a layout that reserves
@@ -249,11 +252,8 @@ final class ThinkingCapsuleView: UIView {
         // The intrinsic size alone is not enough here: nothing above the pill constrains
         // its width, and a view dropped into a bare container never gets asked. Stating
         // the width as a constraint makes the answer independent of that question.
-        let width = intrinsicContentSize.width
-        measuredWidth?.isActive = false
-        let constraint = widthAnchor.constraint(equalToConstant: width)
-        constraint.isActive = true
-        measuredWidth = constraint
+        measuredWidth.constant = intrinsicContentSize.width
+        measuredWidth.isActive = true
     }
 
     /// The pill's width comes from its line, capped by maximumWidth. Nothing above it
